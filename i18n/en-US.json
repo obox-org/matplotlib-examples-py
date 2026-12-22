@@ -1,0 +1,7 @@
+{
+  "ext.name": "Matplotlib Examples (Python .pyd)",
+  "ext.desc": "Native Python 3.14t .pyd/.so extension invoking obox_py.pyd to render 8 Matplotlib charts",
+  "app.name": "Matplotlib Gallery (Python)",
+  "app.desc": "Render rich Matplotlib charts via Python index.pyd -> obox_py.pyd",
+  "cmd.openApp": "Open Matplotlib Examples (Python)"
+}

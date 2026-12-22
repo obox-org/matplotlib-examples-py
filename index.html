@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matplotlib Gallery (Python .pyd)</title>
+  <style>
+    :root {
+      --bg: #0f131a;
+      --surface: #161c26;
+      --surface-2: #1d2533;
+      --border: #2a3446;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #a78bfa;
+      --accent-soft: color-mix(in srgb, #a78bfa 16%, transparent);
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+    }
+    .app {
+      display: grid;
+      grid-template-columns: 276px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      min-height: 0;
+    }
+    .brand {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .runtime-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+      white-space: nowrap;
+    }
+    .brand-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chart-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chart-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+    .chart-item:hover {
+      background: var(--surface-2);
+    }
+    .chart-item.active {
+      background: var(--accent-soft);
+      border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+    .chart-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    .chart-cat {
+      font-size: 10px;
+      color: var(--muted);
+      font-family: var(--mono);
+      text-transform: uppercase;
+    }
+    .chart-item-desc {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .controls {
+      border-top: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: var(--surface);
+    }
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .ctrl-row label {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .ctrl-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .ctrl-val {
+      width: 36px;
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+    }
+    .ctrl-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      outline: none;
+    }
+    .runtime-card {
+      border-top: 1px solid var(--border);
+      padding: 9px 14px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      margin-right: 6px;
+    }
+    .dot.err { background: var(--danger); }
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .mode-switch {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+    }
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .webagg-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 16px;
+      border-bottom: 1px solid var(--border);
+      background: color-mix(in srgb, var(--surface) 75%, var(--bg));
+    }
+    .webagg-bar.visible { display: flex; }
+    .coords {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stage-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow: auto;
+    }
+    .stage-img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      display: none;
+    }
+    .stage-webagg {
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage-loading {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: color-mix(in srgb, var(--bg) 72%, transparent);
+      backdrop-filter: blur(2px);
+      font-size: 13px;
+      color: var(--text);
+      z-index: 5;
+    }
+    .stage-loading.visible { display: flex; }
+    .stage-error {
+      display: none;
+      max-width: 680px;
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+      background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+    .stage-error.visible { display: block; }
+    .code-drawer {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      max-height: 220px;
+      display: none;
+      flex-direction: column;
+    }
+    .code-drawer.visible { display: flex; }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .code-body {
+      margin: 0;
+      padding: 10px 14px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: var(--text);
+      white-space: pre;
+    }
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">
+          <span id="brandTitle">Matplotlib 图表 (Python .pyd)</span>
+          <span class="runtime-tag">PYTHON .PYD</span>
+        </div>
+        <div class="brand-sub" title="index.pyd -> obox_ext_sdk.python.matplotlib -> obox_py.pyd">index.pyd -> obox_ext_sdk.python.matplotlib -> obox_py.pyd</div>
+      </div>
+
+      <div id="chartList" class="chart-list"></div>
+
+      <div class="controls">
+        <div class="ctrl-row">
+          <label id="lblParamA" for="paramA">频率 / 缩放</label>
+          <input id="paramA" type="range" min="1" max="10" step="0.5" value="3.5" />
+          <span id="paramAVal" class="ctrl-val">3.5</span>
+        </div>
+        <div class="ctrl-row">
+          <label id="lblParamB" for="paramB">采样点数</label>
+          <input id="paramB" type="range" min="40" max="400" step="20" value="180" />
+          <span id="paramBVal" class="ctrl-val">180</span>
+        </div>
+        <div class="ctrl-grid">
+          <select id="cmapSelect" title="Colormap">
+            <option value="viridis">viridis</option>
+            <option value="plasma">plasma</option>
+            <option value="inferno">inferno</option>
+            <option value="coolwarm">coolwarm</option>
+            <option value="cividis">cividis</option>
+            <option value="turbo">turbo</option>
+          </select>
+          <select id="dpiSelect" title="DPI">
+            <option value="120">120 DPI</option>
+            <option value="150" selected>150 DPI</option>
+            <option value="200">200 DPI</option>
+            <option value="260">260 DPI</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="runtime-card">
+        <span id="runtimeStatus"><span class="dot"></span>Detecting Python .pyd...</span>
+        <span id="pkgVer"></span>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="mode-switch">
+          <button id="modePydBtn" class="mode-btn active" type="button">Backend .pyd PNG</button>
+          <button id="modeWebaggBtn" class="mode-btn" type="button">Interactive WebAgg</button>
+        </div>
+
+        <div class="actions">
+          <button id="rerenderBtn" class="btn primary" type="button">重新渲染</button>
+          <button id="toggleCodeBtn" class="btn" type="button">查看脚本</button>
+          <button id="exportPngBtn" class="btn" type="button">导出 PNG</button>
+        </div>
+      </header>
+
+      <div id="webaggBar" class="webagg-bar">
+        <div class="actions">
+          <button id="tbHome" class="btn" type="button">Home</button>
+          <button id="tbBack" class="btn" type="button">Back</button>
+          <button id="tbForward" class="btn" type="button">Forward</button>
+          <button id="tbPan" class="btn" type="button">Pan</button>
+          <button id="tbZoom" class="btn" type="button">Zoom</button>
+          <button id="tbGrid" class="btn active" type="button">Grid</button>
+        </div>
+        <div id="coordsLabel" class="coords">Hover chart for coordinates</div>
+      </div>
+
+      <div class="stage-wrap">
+        <img id="pngView" class="stage-img" alt="Matplotlib Chart" />
+        <div id="webaggView" class="stage-webagg"></div>
+        <div id="errorBox" class="stage-error"></div>
+        <div id="loadingOverlay" class="stage-loading">Rendering Matplotlib via obox_py.pyd...</div>
+      </div>
+
+      <section id="codeDrawer" class="code-drawer">
+        <div class="code-head">
+          <span>Generated Matplotlib Script (Python 3.14t)</span>
+          <button id="copyCodeBtn" class="btn" type="button">Copy</button>
+        </div>
+        <pre id="codeBody" class="code-body"></pre>
+      </section>
+
+      <footer class="footer-meta">
+        <span id="metaLeft">Ready</span>
+        <span id="metaRight">index.pyd -> obox_ext_sdk.python.matplotlib -> obox_py.pyd</span>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    (function() {
+      var CMD_PREFIX = "mplExamplesPy";
+      var state = {
+        locale: "zh-CN",
+        theme: { dark: true, bg: "#0f131a", surface: "#161c26", text: "#e6edf7", muted: "#8b9bb4", border: "#2a3446", accent: "#a78bfa" },
+        charts: [],
+        activeChartId: "waveform",
+        mode: "pyd",
+        gridOn: true,
+        lastCode: "",
+        lastDataUrl: "",
+        renderSeq: 0,
+        sliderTimer: null
+      };
+
+      var els = {
+        brandTitle: document.getElementById("brandTitle"),
+        chartList: document.getElementById("chartList"),
+        paramA: document.getElementById("paramA"),
+        paramAVal: document.getElementById("paramAVal"),
+        paramB: document.getElementById("paramB"),
+        paramBVal: document.getElementById("paramBVal"),
+        cmapSelect: document.getElementById("cmapSelect"),
+        dpiSelect: document.getElementById("dpiSelect"),
+        runtimeStatus: document.getElementById("runtimeStatus"),
+        pkgVer: document.getElementById("pkgVer"),
+        modePydBtn: document.getElementById("modePydBtn"),
+        modeWebaggBtn: document.getElementById("modeWebaggBtn"),
+        rerenderBtn: document.getElementById("rerenderBtn"),
+        toggleCodeBtn: document.getElementById("toggleCodeBtn"),
+        exportPngBtn: document.getElementById("exportPngBtn"),
+        webaggBar: document.getElementById("webaggBar"),
+        tbHome: document.getElementById("tbHome"),
+        tbBack: document.getElementById("tbBack"),
+        tbForward: document.getElementById("tbForward"),
+        tbPan: document.getElementById("tbPan"),
+        tbZoom: document.getElementById("tbZoom"),
+        tbGrid: document.getElementById("tbGrid"),
+        coordsLabel: document.getElementById("coordsLabel"),
+        pngView: document.getElementById("pngView"),
+        webaggView: document.getElementById("webaggView"),
+        errorBox: document.getElementById("errorBox"),
+        loadingOverlay: document.getElementById("loadingOverlay"),
+        codeDrawer: document.getElementById("codeDrawer"),
+        codeBody: document.getElementById("codeBody"),
+        copyCodeBtn: document.getElementById("copyCodeBtn"),
+        metaLeft: document.getElementById("metaLeft"),
+        lblParamA: document.getElementById("lblParamA"),
+        lblParamB: document.getElementById("lblParamB")
+      };
+
+      function isZh() { return String(state.locale || "").toLowerCase().indexOf("zh") === 0; }
+
+      function applyLocaleLabels() {
+        var zh = isZh();
+        els.brandTitle.textContent = zh ? "Matplotlib 图表 (Python .pyd)" : "Matplotlib Gallery (Python .pyd)";
+        els.lblParamA.textContent = zh ? "频率 / 缩放" : "Freq / Scale";
+        els.lblParamB.textContent = zh ? "采样点数" : "Samples";
+        els.rerenderBtn.textContent = zh ? "重新渲染" : "Render";
+        els.toggleCodeBtn.textContent = zh ? "查看脚本" : "Script";
+        els.exportPngBtn.textContent = zh ? "导出 PNG" : "Export PNG";
+        renderChartList();
+      }
+
+      function applyHostTheme(msg) {
+        var t = msg.tokens || {};
+        var isDark = msg.themeType !== "light";
+        state.theme = {
+          dark: isDark,
+          bg: t.bg || (isDark ? "#0f131a" : "#f8fafc"),
+          surface: t.surface || (isDark ? "#161c26" : "#ffffff"),
+          text: t.text || (isDark ? "#e6edf7" : "#0f172a"),
+          muted: t.muted || (isDark ? "#8b9bb4" : "#64748b"),
+          border: t.border || (isDark ? "#2a3446" : "#dbe3ef"),
+          accent: "#a78bfa"
+        };
+        var root = document.documentElement.style;
+        root.setProperty("--bg", state.theme.bg);
+        root.setProperty("--surface", state.theme.surface);
+        root.setProperty("--surface-2", isDark ? "#1d2533" : "#f1f5f9");
+        root.setProperty("--text", state.theme.text);
+        root.setProperty("--muted", state.theme.muted);
+        root.setProperty("--border", state.theme.border);
+        if (msg.locale) {
+          state.locale = msg.locale;
+          applyLocaleLabels();
+        }
+      }
+
+      window.addEventListener("message", function(ev) {
+        if (!ev.data) return;
+        if (ev.data.type === "obox:theme") {
+          applyHostTheme(ev.data);
+          scheduleRender(120);
+        } else if (ev.data.type === "obox:i18n" && ev.data.locale) {
+          state.locale = ev.data.locale;
+          applyLocaleLabels();
+        }
+      });
+
+      function currentOptions() {
+        return {
+          chartId: state.activeChartId,
+          paramA: Number(els.paramA.value),
+          paramB: Number(els.paramB.value),
+          cmap: els.cmapSelect.value,
+          dpi: Number(els.dpiSelect.value),
+          theme: state.theme
+        };
+      }
+
+      function renderChartList() {
+        var zh = isZh();
+        els.chartList.innerHTML = "";
+        state.charts.forEach(function(item) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chart-item" + (item.id === state.activeChartId ? " active" : "");
+          btn.innerHTML =
+            '<div class="chart-item-head"><span>' + (zh ? item.titleZh : item.titleEn) + '</span>' +
+            '<span class="chart-cat">' + item.category + '</span></div>' +
+            '<div class="chart-item-desc">' + (zh ? item.descZh : item.descEn) + '</div>';
+          btn.addEventListener("click", function() {
+            if (state.activeChartId === item.id) return;
+            state.activeChartId = item.id;
+            renderChartList();
+            renderActiveChart();
+          });
+          els.chartList.appendChild(btn);
+        });
+      }
+
+      function showError(msg) {
+        els.errorBox.textContent = String(msg || "Render failed");
+        els.errorBox.classList.add("visible");
+        els.pngView.style.display = "none";
+        els.webaggView.style.display = "none";
+      }
+
+      function clearError() {
+        els.errorBox.classList.remove("visible");
+        els.errorBox.textContent = "";
+      }
+
+      function syncToolbarButtons(tb) {
+        if (!tb) return;
+        els.tbBack.disabled = !tb.canBack;
+        els.tbForward.disabled = !tb.canForward;
+        els.tbPan.classList.toggle("active", tb.mode === "pan");
+        els.tbZoom.classList.toggle("active", tb.mode === "zoom");
+      }
+
+      async function renderActiveChart() {
+        var seq = ++state.renderSeq;
+        clearError();
+        els.loadingOverlay.classList.add("visible");
+        var opts = currentOptions();
+        try {
+          if (state.mode === "pyd") {
+            els.webaggBar.classList.remove("visible");
+            els.webaggView.style.display = "none";
+            if (window.obox && window.obox.python && window.obox.python.matplotlib) {
+              window.obox.python.matplotlib.dispose().catch(function() {});
+            }
+            var res = await window.obox.commands.executeCommand(CMD_PREFIX + ".renderChart", opts);
+            if (seq !== state.renderSeq) return;
+            if (!res || !res.ok || !res.dataUrl) {
+              showError((res && (res.error || res.stderr)) || "Backend .pyd render returned empty PNG");
+              return;
+            }
+            state.lastCode = res.code || "";
+            state.lastDataUrl = res.dataUrl;
+            els.codeBody.textContent = state.lastCode;
+            els.pngView.src = res.dataUrl;
+            els.pngView.style.display = "block";
+            els.metaLeft.textContent =
+              (res.chartId || opts.chartId) + " · " +
+              (res.width || 0) + "×" + (res.height || 0) + " px @ " + (res.dpi || opts.dpi) + " DPI · " +
+              (res.durationMs || 0) + " ms · " + (res.backend || "matplotlib-webagg-pyd");
+          } else {
+            els.webaggBar.classList.add("visible");
+            els.pngView.src = "";
+            els.pngView.style.display = "none";
+            els.webaggView.style.display = "flex";
+            var codeRes = await window.obox.commands.executeCommand(CMD_PREFIX + ".getChartCode", opts);
+            if (seq !== state.renderSeq) return;
+            var code = (codeRes && codeRes.code) || "";
+            if (!code) {
+              showError("Backend command did not return Matplotlib code");
+              return;
+            }
+            state.lastCode = code;
+            els.codeBody.textContent = code;
+            var renderRes = await window.obox.python.matplotlib.renderToCanvas({
+              code: code,
+              container: els.webaggView,
+              theme: state.theme,
+              onCoordinatesChange: function(txt) { els.coordsLabel.textContent = txt || "Hover chart for coordinates"; },
+              onToolbarStateChange: syncToolbarButtons
+            });
+            if (seq !== state.renderSeq) return;
+            if (!renderRes || !renderRes.ok) {
+              showError((renderRes && (renderRes.error || renderRes.stderr)) || "WebAgg interactive render failed");
+              return;
+            }
+            els.metaLeft.textContent =
+              opts.chartId + " · Interactive WebAgg · " + (renderRes.durationMs || 0) + " ms · figures: " + (renderRes.figureCount || 1);
+          }
+        } catch (err) {
+          if (seq === state.renderSeq) {
+            showError(err && err.message ? err.message : String(err));
+          }
+        } finally {
+          if (seq === state.renderSeq) {
+            els.loadingOverlay.classList.remove("visible");
+          }
+        }
+      }
+
+      function scheduleRender(delayMs) {
+        if (state.sliderTimer) clearTimeout(state.sliderTimer);
+        state.sliderTimer = setTimeout(function() {
+          state.sliderTimer = null;
+          renderActiveChart();
+        }, delayMs || 180);
+      }
+
+      els.paramA.addEventListener("input", function() {
+        els.paramAVal.textContent = els.paramA.value;
+        scheduleRender(160);
+      });
+      els.paramB.addEventListener("input", function() {
+        els.paramBVal.textContent = els.paramB.value;
+        scheduleRender(160);
+      });
+      els.cmapSelect.addEventListener("change", function() { renderActiveChart(); });
+      els.dpiSelect.addEventListener("change", function() { renderActiveChart(); });
+      els.rerenderBtn.addEventListener("click", function() { renderActiveChart(); });
+
+      els.modePydBtn.addEventListener("click", function() {
+        if (state.mode === "pyd") return;
+        state.mode = "pyd";
+        els.modePydBtn.classList.add("active");
+        els.modeWebaggBtn.classList.remove("active");
+        renderActiveChart();
+      });
+      els.modeWebaggBtn.addEventListener("click", function() {
+        if (state.mode === "webagg") return;
+        state.mode = "webagg";
+        els.modeWebaggBtn.classList.add("active");
+        els.modePydBtn.classList.remove("active");
+        renderActiveChart();
+      });
+
+      els.toggleCodeBtn.addEventListener("click", function() {
+        els.codeDrawer.classList.toggle("visible");
+        els.toggleCodeBtn.classList.toggle("active", els.codeDrawer.classList.contains("visible"));
+      });
+      els.copyCodeBtn.addEventListener("click", function() {
+        if (!state.lastCode) return;
+        window.obox.env.clipboard.writeText(state.lastCode).then(function() {
+          els.copyCodeBtn.textContent = "Copied";
+          setTimeout(function() { els.copyCodeBtn.textContent = "Copy"; }, 1200);
+        }).catch(function() {});
+      });
+
+      els.exportPngBtn.addEventListener("click", async function() {
+        try {
+          var dataUrl = "";
+          if (state.mode === "webagg") {
+            var b64 = await window.obox.python.matplotlib.exportPngBase64(Number(els.dpiSelect.value) || 200);
+            if (b64) dataUrl = "data:image/png;base64," + b64;
+          } else {
+            dataUrl = state.lastDataUrl;
+          }
+          if (!dataUrl) return;
+          var a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = "matplotlib-" + state.activeChartId + ".png";
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        } catch (err) {
+          showError(err && err.message ? err.message : String(err));
+        }
+      });
+
+      ["Home", "Back", "Forward", "Pan", "Zoom"].forEach(function(name) {
+        var btn = els["tb" + name];
+        btn.addEventListener("click", function() {
+          window.obox.python.matplotlib.toolbarAction(name.toLowerCase()).then(syncToolbarButtons).catch(function() {});
+        });
+      });
+      els.tbGrid.addEventListener("click", function() {
+        state.gridOn = !state.gridOn;
+        els.tbGrid.classList.toggle("active", state.gridOn);
+        window.obox.python.matplotlib.toggleGrid(state.gridOn).catch(function() {});
+      });
+
+      window.addEventListener("pagehide", function() {
+        els.pngView.src = "";
+        if (window.obox && window.obox.python && window.obox.python.matplotlib) {
+          window.obox.python.matplotlib.dispose().catch(function() {});
+        }
+      });
+
+      async function bootstrap() {
+        try {
+          var info = await window.obox.commands.executeCommand(CMD_PREFIX + ".getRuntimeInfo");
+          var mpl = info && info.packages ? info.packages.matplotlib : null;
+          var pyVer = (info && info.pythonVersion) ? String(info.pythonVersion).split(" ")[0] : "3.14t";
+          if (info && info.ready !== false) {
+            els.runtimeStatus.innerHTML = '<span class="dot"></span>Py ' + pyVer + ' (.pyd)';
+            els.pkgVer.textContent = mpl ? ("mpl " + mpl) : "mpl ready";
+          } else {
+            els.runtimeStatus.innerHTML = '<span class="dot err"></span>.pyd unavailable';
+          }
+        } catch (e) {
+          els.runtimeStatus.innerHTML = '<span class="dot err"></span>Runtime error';
+        }
+
+        try {
+          var list = await window.obox.commands.executeCommand(CMD_PREFIX + ".listCharts");
+          if (Array.isArray(list) && list.length > 0) {
+            state.charts = list;
+            state.activeChartId = list[0].id;
+          }
+        } catch (e) {
+          showError("Failed to load chart catalog from extension backend: " + (e && e.message ? e.message : e));
+          return;
+        }
+        applyLocaleLabels();
+        renderActiveChart();
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "ext.name": "Matplotlib 图表示例 (Python .pyd)",
+  "ext.desc": "编译为原生 Python 3.14t .pyd/.so 并调用 obox_py.pyd 渲染 8 种 Matplotlib 图表",
+  "app.name": "Matplotlib 图表 (Python)",
+  "app.desc": "Python index.pyd 调用 obox.python.matplotlib -> obox_py.pyd",
+  "cmd.openApp": "打开 Matplotlib 图表示例 (Python)"
+}

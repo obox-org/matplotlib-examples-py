@@ -1,0 +1,38 @@
+{
+  "id": "matplotlib-examples-py.community",
+  "name": "%ext.name%",
+  "author": "community",
+  "publisher": "community",
+  "version": "1.0.0",
+  "description": "%ext.desc%",
+  "icon": "LineChart",
+  "category": "developer",
+  "runtime": "python",
+  "target": "win32-x64",
+  "defaultInstalled": false,
+  "contributes": {
+    "apps": [
+      {
+        "id": "matplotlib-examples-py",
+        "name": "%app.name%",
+        "shortDescription": "%app.desc%",
+        "icon": "LineChart",
+        "category": "developer",
+        "defaultLaunchMode": "window",
+        "defaultSize": {
+          "width": 1120,
+          "height": 740
+        },
+        "entry": "index.html"
+      }
+    ],
+    "commands": [
+      {
+        "command": "mplExamplesPy.openApp",
+        "title": "%cmd.openApp%",
+        "category": "%ext.name%",
+        "icon": "LineChart"
+      }
+    ]
+  }
+}

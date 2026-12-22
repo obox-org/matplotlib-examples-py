@@ -1,0 +1,22 @@
+[package]
+name = "matplotlib_examples_py"
+version = "1.0.0"
+edition = "2021"
+description = "Native Python 3.14t (.pyd/.so) Matplotlib examples extension for obox"
+
+[lib]
+name = "index"
+crate-type = ["cdylib"]
+
+[dependencies]
+pyo3 = { version = "0.27", features = ["extension-module", "generate-import-lib"] }
+
+[build-dependencies]
+pyo3-build-config = "0.27"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
