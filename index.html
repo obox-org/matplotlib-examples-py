@@ -272,6 +272,65 @@
       background: color-mix(in srgb, var(--surface) 75%, var(--bg));
     }
     .webagg-bar.visible { display: flex; }
+    .tb-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tb-sep {
+      width: 1px;
+      height: 16px;
+      margin: 0 4px;
+      background: var(--border);
+      opacity: 0.9;
+    }
+    .tb-icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    }
+    .tb-icon-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+      pointer-events: none;
+    }
+    .tb-icon-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+    }
+    .tb-icon-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tb-icon-btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
+    .webagg-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .tb-mode-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      white-space: nowrap;
+      display: none;
+    }
+    .tb-mode-tag.visible { display: inline; }
     .coords {
       font-family: var(--mono);
       font-size: 11px;
@@ -435,15 +494,59 @@
       </header>
 
       <div id="webaggBar" class="webagg-bar">
-        <div class="actions">
-          <button id="tbHome" class="btn" type="button">Home</button>
-          <button id="tbBack" class="btn" type="button">Back</button>
-          <button id="tbForward" class="btn" type="button">Forward</button>
-          <button id="tbPan" class="btn" type="button">Pan</button>
-          <button id="tbZoom" class="btn" type="button">Zoom</button>
-          <button id="tbGrid" class="btn active" type="button">Grid</button>
+        <div class="tb-group" role="toolbar" aria-label="Matplotlib Navigation Toolbar">
+          <button id="tbHome" class="tb-icon-btn" type="button" title="重置视图 (Home)" aria-label="Reset original view">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5"></path>
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"></path>
+            </svg>
+          </button>
+          <button id="tbBack" class="tb-icon-btn" type="button" title="后退到上一视图 (Back)" aria-label="Back to previous view" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5"></path>
+              <path d="m11 18-6-6 6-6"></path>
+            </svg>
+          </button>
+          <button id="tbForward" class="tb-icon-btn" type="button" title="前进到下一视图 (Forward)" aria-label="Forward to next view" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"></path>
+              <path d="m13 6 6 6-6 6"></path>
+            </svg>
+          </button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button id="tbPan" class="tb-icon-btn" type="button" title="平移 / 右键缩放 (Pan)" aria-label="Pan axes with left mouse, zoom with right">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2v20"></path>
+              <path d="M2 12h20"></path>
+              <path d="m9 5 3-3 3 3"></path>
+              <path d="m9 19 3 3 3-3"></path>
+              <path d="m5 9-3 3 3 3"></path>
+              <path d="m19 9 3 3-3 3"></path>
+            </svg>
+          </button>
+          <button id="tbZoom" class="tb-icon-btn" type="button" title="框选缩放 (Zoom)" aria-label="Zoom to rectangle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+              <path d="M11 8v6"></path>
+              <path d="M8 11h6"></path>
+            </svg>
+          </button>
+          <span class="tb-sep" aria-hidden="true"></span>
+          <button id="tbGrid" class="tb-icon-btn active" type="button" title="切换网格线 (Grid)" aria-label="Toggle grid">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              <path d="M3 9h18"></path>
+              <path d="M3 15h18"></path>
+              <path d="M9 3v18"></path>
+              <path d="M15 3v18"></path>
+            </svg>
+          </button>
         </div>
-        <div id="coordsLabel" class="coords">Hover chart for coordinates</div>
+        <div class="webagg-status">
+          <span id="tbModeTag" class="tb-mode-tag"></span>
+          <div id="coordsLabel" class="coords">Hover chart for coordinates</div>
+        </div>
       </div>
 
       <div class="stage-wrap">
@@ -526,6 +629,7 @@
         tbPan: document.getElementById("tbPan"),
         tbZoom: document.getElementById("tbZoom"),
         tbGrid: document.getElementById("tbGrid"),
+        tbModeTag: document.getElementById("tbModeTag"),
         coordsLabel: document.getElementById("coordsLabel"),
         pngView: document.getElementById("pngView"),
         webaggView: document.getElementById("webaggView"),
@@ -564,6 +668,12 @@
         els.rerenderBtn.textContent = zh ? "重新渲染" : "Render";
         els.toggleCodeBtn.textContent = zh ? "查看脚本" : "Script";
         els.exportPngBtn.textContent = zh ? "导出 PNG" : "Export PNG";
+        els.tbHome.title = zh ? "重置原始视图 (Home)" : "Reset original view (Home)";
+        els.tbBack.title = zh ? "后退到上一视图 (Back)" : "Back to previous view";
+        els.tbForward.title = zh ? "前进到下一视图 (Forward)" : "Forward to next view";
+        els.tbPan.title = zh ? "平移 / 右键拖拽缩放 (Pan)" : "Pan (left drag) / Zoom (right drag)";
+        els.tbZoom.title = zh ? "框选放大区域 (Zoom)" : "Zoom to rectangle";
+        els.tbGrid.title = zh ? "切换网格线 (Grid)" : "Toggle grid lines";
         renderChartList();
       }
 
@@ -661,6 +771,19 @@
         els.tbForward.disabled = !tb.canForward;
         els.tbPan.classList.toggle("active", tb.mode === "pan");
         els.tbZoom.classList.toggle("active", tb.mode === "zoom");
+        els.tbPan.setAttribute("aria-pressed", tb.mode === "pan" ? "true" : "false");
+        els.tbZoom.setAttribute("aria-pressed", tb.mode === "zoom" ? "true" : "false");
+        var zh = isZh();
+        if (tb.mode === "pan") {
+          els.tbModeTag.textContent = zh ? "平移 / 右键缩放" : "Pan / Zoom";
+          els.tbModeTag.classList.add("visible");
+        } else if (tb.mode === "zoom") {
+          els.tbModeTag.textContent = zh ? "框选缩放" : "Zoom Rect";
+          els.tbModeTag.classList.add("visible");
+        } else {
+          els.tbModeTag.textContent = "";
+          els.tbModeTag.classList.remove("visible");
+        }
       }
 
       /* =====================================================================
@@ -668,6 +791,12 @@
        * Used automatically if host python.matplotlib.webaggCommand fails/times out.
        * ===================================================================== */
       function mapCursor(code) {
+        if (typeof code === "string") {
+          var trimmed = code.trim().toLowerCase();
+          if (trimmed === "pointer" || trimmed === "default" || trimmed === "crosshair" || trimmed === "move" || trimmed === "wait" || trimmed === "ew-resize" || trimmed === "ns-resize" || trimmed === "grab" || trimmed === "grabbing") {
+            return trimmed;
+          }
+        }
         switch (Number(code)) {
           case 0: return "pointer";
           case 2: return "crosshair";
@@ -684,7 +813,7 @@
         if (ev.ctrlKey) m.push("ctrl");
         if (ev.altKey) m.push("alt");
         if (ev.shiftKey) m.push("shift");
-        if (ev.metaKey) m.push("super");
+        if (ev.metaKey) m.push("meta");
         return m;
       }
 
@@ -767,6 +896,7 @@
 
       function applyBackendWebaggResponse(s, res) {
         var chain = Promise.resolve();
+        var cursorUpdated = false;
         if (s && res) {
           if (res.width && res.height) resizeSurface(s, res.width, res.height, res.dpr || s.dpr);
           var msgs = Array.isArray(res.messages) ? res.messages : [];
@@ -775,8 +905,8 @@
               if (msg.kind === "json" && msg.data) {
                 var d = msg.data;
                 if (d.type === "image_mode") s.imageMode = d.mode === "diff" ? "diff" : "full";
-                else if (d.type === "message") els.coordsLabel.textContent = String(d.message || "") || "Hover chart for coordinates";
-                else if (d.type === "cursor") s.rubberband.style.cursor = mapCursor(d.cursor);
+                else if (d.type === "message") els.coordsLabel.textContent = String(d.message || "") || (isZh() ? "悬停图表查看坐标，滚轮可缩放" : "Hover for coordinates, scroll to zoom");
+                else if (d.type === "cursor") { cursorUpdated = true; s.rubberband.style.cursor = mapCursor(d.cursor); }
                 else if (d.type === "rubberband") drawRubberbandOnSurface(s, Number(d.x0 != null ? d.x0 : -1), Number(d.y0 != null ? d.y0 : -1), Number(d.x1 != null ? d.x1 : -1), Number(d.y1 != null ? d.y1 : -1));
                 else if (d.type === "resize" && Array.isArray(d.size) && d.size.length >= 2) resizeSurface(s, Number(d.size[0]), Number(d.size[1]), s.dpr);
               } else if (msg.kind === "binary" && msg.data) {
@@ -786,8 +916,12 @@
           });
         }
         return chain.then(function() {
-          if (res && res.toolbarState) syncToolbarButtons(res.toolbarState);
-          return res && res.toolbarState;
+          var st = res && res.toolbarState;
+          if (s && st && !cursorUpdated) {
+            s.rubberband.style.cursor = st.mode === "pan" ? "move" : st.mode === "zoom" ? "crosshair" : "default";
+          }
+          if (st) syncToolbarButtons(st);
+          return st;
         });
       }
 
@@ -866,18 +1000,24 @@
           pump();
         }
 
-        function mousePayload(type, ev) {
+        function scaledCoords(ev) {
           var r = rubberband.getBoundingClientRect();
-          return { type: type, x: (ev.clientX - r.left) * s.dpr, y: (ev.clientY - r.top) * s.dpr, button: ev.button, buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null };
+          var sx = r.width > 0 && s.canvas.width > 0 ? (s.canvas.width / r.width) : s.dpr;
+          var sy = r.height > 0 && s.canvas.height > 0 ? (s.canvas.height / r.height) : s.dpr;
+          return { x: (ev.clientX - r.left) * sx, y: (ev.clientY - r.top) * sy };
         }
-        function onDown(ev) { pointerActive = true; wrapper.focus({ preventScroll: true }); enqueue(mousePayload("button_press", ev), false); }
+        function mousePayload(type, ev) {
+          var c = scaledCoords(ev);
+          return { type: type, x: c.x, y: c.y, button: ev.button, buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null };
+        }
+        function onDown(ev) { ev.preventDefault(); pointerActive = true; wrapper.focus({ preventScroll: true }); enqueue(mousePayload("button_press", ev), false); }
         function onMove(ev) {
           if (!s.hasFrame) return;
           var r = rubberband.getBoundingClientRect();
           var inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
           if (!inside && !pointerActive) return;
           var now = Date.now();
-          var minInterval = pointerActive ? 35 : 75;
+          var minInterval = pointerActive ? 28 : 70;
           var mx = Math.round(ev.clientX - r.left), my = Math.round(ev.clientY - r.top);
           if (mx === lastMotionX && my === lastMotionY) return;
           if (now - lastMotionAt < minInterval) return;
@@ -887,8 +1027,8 @@
         function onUp(ev) { if (!pointerActive) return; pointerActive = false; enqueue(mousePayload("button_release", ev), false); }
         function onWheel(ev) {
           ev.preventDefault();
-          var r = rubberband.getBoundingClientRect();
-          enqueue({ type: "scroll", x: (ev.clientX - r.left) * s.dpr, y: (ev.clientY - r.top) * s.dpr, step: ev.deltaY < 0 ? 1 : -1, button: ev.deltaY < 0 ? "up" : "down", buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null }, false);
+          var c = scaledCoords(ev);
+          enqueue({ type: "scroll", x: c.x, y: c.y, step: ev.deltaY < 0 ? 1 : -1, button: 0, buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null }, false);
         }
         function onCtx(ev) { ev.preventDefault(); }
         function onKeyDown(ev) { enqueue({ type: "key_press", key: ev.key, modifiers: getMods(ev), guiEvent: null }, false); }
@@ -962,6 +1102,9 @@
               (res.durationMs || 0) + " ms · " + (res.backend || "matplotlib-webagg-pyd");
           } else {
             els.webaggBar.classList.add("visible");
+            state.gridOn = true;
+            els.tbGrid.classList.add("active");
+            els.coordsLabel.textContent = isZh() ? "悬停图表查看坐标，滚轮可缩放" : "Hover for coordinates, scroll to zoom";
             els.pngView.src = "";
             els.pngView.style.display = "none";
             els.webaggView.style.display = "flex";
@@ -983,7 +1126,7 @@
                   code: code,
                   container: els.webaggView,
                   theme: state.theme,
-                  onCoordinatesChange: function(txt) { els.coordsLabel.textContent = txt || "Hover chart for coordinates"; },
+                  onCoordinatesChange: function(txt) { els.coordsLabel.textContent = txt || (isZh() ? "悬停图表查看坐标，滚轮可缩放" : "Hover for coordinates, scroll to zoom"); },
                   onToolbarStateChange: syncToolbarButtons
                 });
                 if (seq !== state.renderSeq) return;
