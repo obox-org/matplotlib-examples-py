@@ -93,6 +93,46 @@ def _safe_cmap(raw: Any) -> str:
     s = str(raw or "viridis").strip()
     return s if s in ALLOWED_CMAPS else "viridis"
 
+def _sanitize_color(raw: Any, fallback: str) -> str:
+    if raw is None:
+        return fallback
+    s = str(raw).strip()
+    if not s:
+        return fallback
+    low = s.lower()
+    if low in ("transparent", "none"):
+        return fallback
+    if low.startswith("rgb(") or low.startswith("rgba("):
+        try:
+            inner = s[s.index("(") + 1 : s.rindex(")")]
+            parts = [p.strip() for p in inner.split(",")]
+            if len(parts) >= 3:
+                r = max(0, min(255, int(round(float(parts[0])))))
+                g = max(0, min(255, int(round(float(parts[1])))))
+                b = max(0, min(255, int(round(float(parts[2])))))
+                return f"#{r:02x}{g:02x}{b:02x}"
+        except Exception:
+            return fallback
+    if s.startswith("#") and len(s) in (4, 5, 7, 9):
+        return s
+    return fallback
+
+
+def _sanitize_theme(theme: Any) -> dict[str, Any]:
+    if not isinstance(theme, dict) or theme.get("classic"):
+        return {"classic": True}
+    dark = bool(theme.get("dark", True))
+    return {
+        "dark": dark,
+        "bg": _sanitize_color(theme.get("bg"), "#0f131a" if dark else "#f8fafc"),
+        "surface": _sanitize_color(theme.get("surface"), "#161c26" if dark else "#ffffff"),
+        "text": _sanitize_color(theme.get("text"), "#e6edf7" if dark else "#0f172a"),
+        "muted": _sanitize_color(theme.get("muted"), "#8b9bb4" if dark else "#64748b"),
+        "border": _sanitize_color(theme.get("border"), "#2a3446" if dark else "#dbe3ef"),
+        "accent": _sanitize_color(theme.get("accent"), "#a78bfa"),
+    }
+
+
 
 def build_matplotlib_script(opts: dict[str, Any] | None = None) -> str:
     options = opts if isinstance(opts, dict) else {}
@@ -354,7 +394,7 @@ def activate(context: Any, obox: Any) -> dict[str, Any]:
         options = opts if isinstance(opts, dict) else {}
         code = build_matplotlib_script(options)
         dpi = int(round(_clamp(options.get("dpi"), 72, 300, 150)))
-        theme = options.get("theme") or {"classic": True}
+        theme = _sanitize_theme(options.get("theme"))
         res = obox.python.matplotlib.render_png(code, theme=theme, dpi=dpi)
         out = dict(res) if isinstance(res, dict) else {"ok": False, "error": "Invalid render_png response"}
         out["chartId"] = str(options.get("chartId") or "waveform")
@@ -362,11 +402,19 @@ def activate(context: Any, obox: Any) -> dict[str, Any]:
         out["sdk"] = "python-pyd"
         return out
 
+    def _webagg_command(cmd: Any = None, *_rest: Any) -> dict[str, Any]:
+        payload = dict(cmd) if isinstance(cmd, dict) else {}
+        if "theme" in payload:
+            payload["theme"] = _sanitize_theme(payload.get("theme"))
+        res = obox.python.matplotlib.webagg_command(payload)
+        return dict(res) if isinstance(res, dict) else {"ok": False, "error": "Invalid WebAgg response", "messages": []}
+
     context.subscriptions.append(obox.commands.register_command("mplExamplesPy.openApp", _open_app))
     context.subscriptions.append(obox.commands.register_command("mplExamplesPy.listCharts", _list_charts))
     context.subscriptions.append(obox.commands.register_command("mplExamplesPy.getRuntimeInfo", _get_runtime_info))
     context.subscriptions.append(obox.commands.register_command("mplExamplesPy.getChartCode", _get_chart_code))
     context.subscriptions.append(obox.commands.register_command("mplExamplesPy.renderChart", _render_chart))
+    context.subscriptions.append(obox.commands.register_command("mplExamplesPy.webaggCommand", _webagg_command))
     return {"sdk": "python-pyd", "charts": len(CHARTS)}
 
 

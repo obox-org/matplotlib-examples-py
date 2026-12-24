@@ -474,6 +474,7 @@
       var state = {
         locale: "zh-CN",
         theme: { dark: true, bg: "#0f131a", surface: "#161c26", text: "#e6edf7", muted: "#8b9bb4", border: "#2a3446", accent: "#a78bfa" },
+        lastThemeKey: "",
         charts: [],
         activeChartId: "waveform",
         mode: "pyd",
@@ -481,7 +482,10 @@
         lastCode: "",
         lastDataUrl: "",
         renderSeq: 0,
-        sliderTimer: null
+        sliderTimer: null,
+        webaggActive: false,
+        webaggTransport: "host",
+        backendSurface: null
       };
 
       var els = {
@@ -520,6 +524,21 @@
         lblParamB: document.getElementById("lblParamB")
       };
 
+      function sanitizeMplColor(val, fallback) {
+        if (typeof val !== "string") return fallback;
+        var s = val.trim();
+        if (!s) return fallback;
+        if (/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(s)) return s;
+        var m = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+        if (m) {
+          var r = Math.max(0, Math.min(255, Math.round(Number(m[1]))));
+          var g = Math.max(0, Math.min(255, Math.round(Number(m[2]))));
+          var b = Math.max(0, Math.min(255, Math.round(Number(m[3]))));
+          return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+        }
+        return fallback;
+      }
+
       function isZh() { return String(state.locale || "").toLowerCase().indexOf("zh") === 0; }
 
       function applyLocaleLabels() {
@@ -536,33 +555,41 @@
       function applyHostTheme(msg) {
         var t = msg.tokens || {};
         var isDark = msg.themeType !== "light";
-        state.theme = {
+        var nextTheme = {
           dark: isDark,
-          bg: t.bg || (isDark ? "#0f131a" : "#f8fafc"),
-          surface: t.surface || (isDark ? "#161c26" : "#ffffff"),
-          text: t.text || (isDark ? "#e6edf7" : "#0f172a"),
-          muted: t.muted || (isDark ? "#8b9bb4" : "#64748b"),
-          border: t.border || (isDark ? "#2a3446" : "#dbe3ef"),
+          bg: sanitizeMplColor(t.bg, isDark ? "#0f131a" : "#f8fafc"),
+          surface: sanitizeMplColor(t.surface, isDark ? "#161c26" : "#ffffff"),
+          text: sanitizeMplColor(t.text, isDark ? "#e6edf7" : "#0f172a"),
+          muted: sanitizeMplColor(t.muted, isDark ? "#8b9bb4" : "#64748b"),
+          border: sanitizeMplColor(t.border, isDark ? "#2a3446" : "#dbe3ef"),
           accent: "#a78bfa"
         };
+        var nextKey = JSON.stringify(nextTheme);
+        var changed = nextKey !== state.lastThemeKey;
+        state.theme = nextTheme;
+        state.lastThemeKey = nextKey;
+
         var root = document.documentElement.style;
-        root.setProperty("--bg", state.theme.bg);
-        root.setProperty("--surface", state.theme.surface);
+        root.setProperty("--bg", t.bg || nextTheme.bg);
+        root.setProperty("--surface", t.surface || nextTheme.surface);
         root.setProperty("--surface-2", isDark ? "#1d2533" : "#f1f5f9");
-        root.setProperty("--text", state.theme.text);
-        root.setProperty("--muted", state.theme.muted);
-        root.setProperty("--border", state.theme.border);
-        if (msg.locale) {
+        root.setProperty("--text", t.text || nextTheme.text);
+        root.setProperty("--muted", t.muted || nextTheme.muted);
+        root.setProperty("--border", t.border || nextTheme.border);
+        if (msg.locale && msg.locale !== state.locale) {
           state.locale = msg.locale;
           applyLocaleLabels();
         }
+        return changed;
       }
 
       window.addEventListener("message", function(ev) {
         if (!ev.data) return;
         if (ev.data.type === "obox:theme") {
-          applyHostTheme(ev.data);
-          scheduleRender(120);
+          var changed = applyHostTheme(ev.data);
+          if (changed && state.charts.length > 0) {
+            scheduleRender(120);
+          }
         } else if (ev.data.type === "obox:i18n" && ev.data.locale) {
           state.locale = ev.data.locale;
           applyLocaleLabels();
@@ -621,6 +648,252 @@
         els.tbZoom.classList.toggle("active", tb.mode === "zoom");
       }
 
+      /* =====================================================================
+       * Backend-routed interactive WebAgg canvas fallback (index.pyd -> obox_py.pyd)
+       * Used automatically if host python.matplotlib.webaggCommand fails/times out.
+       * ===================================================================== */
+      function mapCursor(code) {
+        switch (Number(code)) {
+          case 0: return "pointer";
+          case 2: return "crosshair";
+          case 3: return "move";
+          case 4: return "wait";
+          case 5: return "ew-resize";
+          case 6: return "ns-resize";
+          default: return "default";
+        }
+      }
+
+      function getMods(ev) {
+        var m = [];
+        if (ev.ctrlKey) m.push("ctrl");
+        if (ev.altKey) m.push("alt");
+        if (ev.shiftKey) m.push("shift");
+        if (ev.metaKey) m.push("super");
+        return m;
+      }
+
+      function backendWebaggCommand(command) {
+        return window.obox.commands.executeCommand(CMD_PREFIX + ".webaggCommand", command);
+      }
+
+      function resizeSurface(s, cssW, cssH, dpr) {
+        var sw = Math.max(1, Math.round(cssW));
+        var sh = Math.max(1, Math.round(cssH));
+        var sd = Math.max(1, Math.min(3, dpr || 1));
+        var pw = Math.max(1, Math.round(sw * sd));
+        var ph = Math.max(1, Math.round(sh * sd));
+        s.cssWidth = sw; s.cssHeight = sh; s.dpr = sd;
+        s.wrapper.style.width = sw + "px";
+        s.wrapper.style.height = sh + "px";
+        if (s.canvas.width !== pw || s.canvas.height !== ph) { s.canvas.width = pw; s.canvas.height = ph; }
+        s.canvas.style.width = sw + "px"; s.canvas.style.height = sh + "px";
+        if (s.rubberband.width !== pw || s.rubberband.height !== ph) { s.rubberband.width = pw; s.rubberband.height = ph; }
+        s.rubberband.style.width = sw + "px"; s.rubberband.style.height = sh + "px";
+      }
+
+      function drawPngOnSurface(s, b64, mode) {
+        return new Promise(function(resolve) {
+          var img = new Image();
+          function done() { img.onload = null; img.onerror = null; img.src = ""; resolve(); }
+          img.onload = function() {
+            var ctx = s.canvas.getContext("2d");
+            if (ctx) {
+              if (img.naturalWidth > 0 && img.naturalHeight > 0 &&
+                  (s.canvas.width !== img.naturalWidth || s.canvas.height !== img.naturalHeight)) {
+                s.canvas.width = img.naturalWidth; s.canvas.height = img.naturalHeight;
+                s.rubberband.width = img.naturalWidth; s.rubberband.height = img.naturalHeight;
+              }
+              if (mode === "full") ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+              ctx.drawImage(img, 0, 0);
+            }
+            done();
+          };
+          img.onerror = done;
+          img.src = "data:image/png;base64," + b64;
+        });
+      }
+
+      function drawRubberbandOnSurface(s, x0, y0, x1, y1) {
+        var ctx = s.rubberband.getContext("2d");
+        if (!ctx) return;
+        ctx.clearRect(0, 0, s.rubberband.width, s.rubberband.height);
+        if (x0 < 0 || y0 < 0 || x1 < 0 || y1 < 0) return;
+        var h = s.rubberband.height;
+        var rx = Math.min(x0, x1), ry = Math.min(h - y0, h - y1);
+        var rw = Math.abs(x1 - x0), rh = Math.abs(y1 - y0);
+        if (rw < 1 && rh < 1) return;
+        ctx.save();
+        ctx.fillStyle = "rgba(167, 139, 250, 0.16)";
+        ctx.strokeStyle = "rgba(167, 139, 250, 0.92)";
+        ctx.lineWidth = Math.max(1, s.dpr);
+        ctx.setLineDash([4 * s.dpr, 3 * s.dpr]);
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.restore();
+      }
+
+      function applyBackendWebaggResponse(s, res) {
+        var chain = Promise.resolve();
+        if (s && res) {
+          if (res.width && res.height) resizeSurface(s, res.width, res.height, res.dpr || s.dpr);
+          var msgs = Array.isArray(res.messages) ? res.messages : [];
+          msgs.forEach(function(msg) {
+            chain = chain.then(function() {
+              if (msg.kind === "json" && msg.data) {
+                var d = msg.data;
+                if (d.type === "image_mode") s.imageMode = d.mode === "diff" ? "diff" : "full";
+                else if (d.type === "message") els.coordsLabel.textContent = String(d.message || "") || "Hover chart for coordinates";
+                else if (d.type === "cursor") s.rubberband.style.cursor = mapCursor(d.cursor);
+                else if (d.type === "rubberband") drawRubberbandOnSurface(s, Number(d.x0 != null ? d.x0 : -1), Number(d.y0 != null ? d.y0 : -1), Number(d.x1 != null ? d.x1 : -1), Number(d.y1 != null ? d.y1 : -1));
+                else if (d.type === "resize" && Array.isArray(d.size) && d.size.length >= 2) resizeSurface(s, Number(d.size[0]), Number(d.size[1]), s.dpr);
+              } else if (msg.kind === "binary" && msg.data) {
+                return drawPngOnSurface(s, msg.data, s.imageMode);
+              }
+            });
+          });
+        }
+        return chain.then(function() {
+          if (res && res.toolbarState) syncToolbarButtons(res.toolbarState);
+          return res && res.toolbarState;
+        });
+      }
+
+      function disposeBackendSurface() {
+        if (state.backendSurface) {
+          state.backendSurface.dispose();
+          state.backendSurface = null;
+        }
+      }
+
+      function mountBackendWebaggSurface(container, dpr) {
+        disposeBackendSurface();
+        container.innerHTML = "";
+        var wrapper = document.createElement("div");
+        wrapper.style.position = "relative";
+        wrapper.style.display = "inline-block";
+        wrapper.style.userSelect = "none";
+        wrapper.style.outline = "none";
+        wrapper.tabIndex = 0;
+
+        var canvas = document.createElement("canvas");
+        canvas.style.display = "block";
+        canvas.style.borderRadius = "6px";
+
+        var rubberband = document.createElement("canvas");
+        rubberband.style.position = "absolute";
+        rubberband.style.left = "0";
+        rubberband.style.top = "0";
+        rubberband.style.display = "block";
+        rubberband.style.borderRadius = "6px";
+
+        wrapper.appendChild(canvas);
+        wrapper.appendChild(rubberband);
+        container.appendChild(wrapper);
+
+        var disposed = false, inFlight = false, pendingMotion = null, queue = [], pointerActive = false;
+        var s = {
+          wrapper: wrapper, canvas: canvas, rubberband: rubberband,
+          cssWidth: 640, cssHeight: 420, dpr: dpr, imageMode: "full",
+          dispose: function() {
+            disposed = true;
+            rubberband.removeEventListener("mousedown", onDown);
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            rubberband.removeEventListener("wheel", onWheel);
+            rubberband.removeEventListener("contextmenu", onCtx);
+            wrapper.removeEventListener("keydown", onKeyDown);
+            wrapper.removeEventListener("keyup", onKeyUp);
+            queue.length = 0; pendingMotion = null;
+            canvas.width = 0; canvas.height = 0;
+            rubberband.width = 0; rubberband.height = 0;
+            wrapper.remove();
+          }
+        };
+
+        function pump() {
+          if (inFlight || disposed) return;
+          inFlight = true;
+          (function next() {
+            if (disposed) { inFlight = false; return; }
+            var ev = queue.shift();
+            if (!ev && pendingMotion) { ev = pendingMotion; pendingMotion = null; }
+            if (!ev) { inFlight = false; return; }
+            backendWebaggCommand({ op: "event", event: ev })
+              .then(function(res) { return (!disposed && res && res.ok) ? applyBackendWebaggResponse(s, res) : null; })
+              .catch(function() {})
+              .then(function() { next(); });
+          })();
+        }
+
+        function enqueue(ev, coalesce) {
+          if (disposed) return;
+          if (coalesce) pendingMotion = ev; else queue.push(ev);
+          pump();
+        }
+
+        function mousePayload(type, ev) {
+          var r = rubberband.getBoundingClientRect();
+          return { type: type, x: (ev.clientX - r.left) * s.dpr, y: (ev.clientY - r.top) * s.dpr, button: ev.button, buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null };
+        }
+        function onDown(ev) { pointerActive = true; wrapper.focus({ preventScroll: true }); enqueue(mousePayload("button_press", ev), false); }
+        function onMove(ev) {
+          var r = rubberband.getBoundingClientRect();
+          var inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
+          if (!inside && !pointerActive) return;
+          enqueue(mousePayload("motion_notify", ev), true);
+        }
+        function onUp(ev) { if (!pointerActive) return; pointerActive = false; enqueue(mousePayload("button_release", ev), false); }
+        function onWheel(ev) {
+          ev.preventDefault();
+          var r = rubberband.getBoundingClientRect();
+          enqueue({ type: "scroll", x: (ev.clientX - r.left) * s.dpr, y: (ev.clientY - r.top) * s.dpr, step: ev.deltaY < 0 ? 1 : -1, button: ev.deltaY < 0 ? "up" : "down", buttons: ev.buttons, modifiers: getMods(ev), guiEvent: null }, false);
+        }
+        function onCtx(ev) { ev.preventDefault(); }
+        function onKeyDown(ev) { enqueue({ type: "key_press", key: ev.key, modifiers: getMods(ev), guiEvent: null }, false); }
+        function onKeyUp(ev) { enqueue({ type: "key_release", key: ev.key, modifiers: getMods(ev), guiEvent: null }, false); }
+
+        rubberband.addEventListener("mousedown", onDown);
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+        rubberband.addEventListener("wheel", onWheel, { passive: false });
+        rubberband.addEventListener("contextmenu", onCtx);
+        wrapper.addEventListener("keydown", onKeyDown);
+        wrapper.addEventListener("keyup", onKeyUp);
+        state.backendSurface = s;
+        return s;
+      }
+
+      function disposeActiveWebagg() {
+        if (!state.webaggActive) return;
+        state.webaggActive = false;
+        disposeBackendSurface();
+        if (state.webaggTransport === "backend") {
+          backendWebaggCommand({ op: "dispose" }).catch(function() {});
+        } else if (window.obox && window.obox.python && window.obox.python.matplotlib) {
+          window.obox.python.matplotlib.dispose().catch(function() {});
+        }
+      }
+
+      async function renderViaBackendWebagg(code, seq) {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var surface = mountBackendWebaggSurface(els.webaggView, dpr);
+        var res = await backendWebaggCommand({
+          op: "render",
+          code: code,
+          theme: state.theme,
+          dpr: dpr
+        });
+        if (seq !== state.renderSeq) return null;
+        if (!res || !res.ok) {
+          throw new Error((res && (res.error || res.stderr)) || "Backend WebAgg render failed");
+        }
+        await applyBackendWebaggResponse(surface, res);
+        state.webaggTransport = "backend";
+        state.webaggActive = true;
+        return res;
+      }
+
       async function renderActiveChart() {
         var seq = ++state.renderSeq;
         clearError();
@@ -630,9 +903,7 @@
           if (state.mode === "pyd") {
             els.webaggBar.classList.remove("visible");
             els.webaggView.style.display = "none";
-            if (window.obox && window.obox.python && window.obox.python.matplotlib) {
-              window.obox.python.matplotlib.dispose().catch(function() {});
-            }
+            disposeActiveWebagg();
             var res = await window.obox.commands.executeCommand(CMD_PREFIX + ".renderChart", opts);
             if (seq !== state.renderSeq) return;
             if (!res || !res.ok || !res.dataUrl) {
@@ -662,20 +933,39 @@
             }
             state.lastCode = code;
             els.codeBody.textContent = code;
-            var renderRes = await window.obox.python.matplotlib.renderToCanvas({
-              code: code,
-              container: els.webaggView,
-              theme: state.theme,
-              onCoordinatesChange: function(txt) { els.coordsLabel.textContent = txt || "Hover chart for coordinates"; },
-              onToolbarStateChange: syncToolbarButtons
-            });
-            if (seq !== state.renderSeq) return;
-            if (!renderRes || !renderRes.ok) {
-              showError((renderRes && (renderRes.error || renderRes.stderr)) || "WebAgg interactive render failed");
-              return;
+
+            var renderRes = null;
+            if (state.webaggTransport !== "backend" && window.obox && window.obox.python && window.obox.python.matplotlib) {
+              try {
+                disposeBackendSurface();
+                renderRes = await window.obox.python.matplotlib.renderToCanvas({
+                  code: code,
+                  container: els.webaggView,
+                  theme: state.theme,
+                  onCoordinatesChange: function(txt) { els.coordsLabel.textContent = txt || "Hover chart for coordinates"; },
+                  onToolbarStateChange: syncToolbarButtons
+                });
+                if (seq !== state.renderSeq) return;
+                if (renderRes && renderRes.ok) {
+                  state.webaggTransport = "host";
+                  state.webaggActive = true;
+                } else {
+                  renderRes = null;
+                }
+              } catch (_) {
+                if (seq !== state.renderSeq) return;
+                renderRes = null;
+              }
             }
+
+            if (!renderRes) {
+              renderRes = await renderViaBackendWebagg(code, seq);
+              if (seq !== state.renderSeq || !renderRes) return;
+            }
+
             els.metaLeft.textContent =
-              opts.chartId + " · Interactive WebAgg · " + (renderRes.durationMs || 0) + " ms · figures: " + (renderRes.figureCount || 1);
+              opts.chartId + " · Interactive WebAgg (" + state.webaggTransport + ") · " +
+              (renderRes.durationMs || 0) + " ms · figures: " + (renderRes.figureCount || 1);
           }
         } catch (err) {
           if (seq === state.renderSeq) {
@@ -739,8 +1029,15 @@
         try {
           var dataUrl = "";
           if (state.mode === "webagg") {
-            var b64 = await window.obox.python.matplotlib.exportPngBase64(Number(els.dpiSelect.value) || 200);
-            if (b64) dataUrl = "data:image/png;base64," + b64;
+            var dpi = Number(els.dpiSelect.value) || 200;
+            if (state.webaggTransport === "backend") {
+              var exp = await backendWebaggCommand({ op: "export_png", dpi: dpi });
+              var b = exp && (exp.pngBase64 || exp.base64);
+              if (b) dataUrl = "data:image/png;base64," + b;
+            } else {
+              var b64 = await window.obox.python.matplotlib.exportPngBase64(dpi);
+              if (b64) dataUrl = "data:image/png;base64," + b64;
+            }
           } else {
             dataUrl = state.lastDataUrl;
           }
@@ -759,20 +1056,32 @@
       ["Home", "Back", "Forward", "Pan", "Zoom"].forEach(function(name) {
         var btn = els["tb" + name];
         btn.addEventListener("click", function() {
-          window.obox.python.matplotlib.toolbarAction(name.toLowerCase()).then(syncToolbarButtons).catch(function() {});
+          var action = name.toLowerCase();
+          if (state.webaggTransport === "backend") {
+            backendWebaggCommand({ op: "toolbar", action: action })
+              .then(function(res) { return applyBackendWebaggResponse(state.backendSurface, res); })
+              .catch(function() {});
+          } else {
+            window.obox.python.matplotlib.toolbarAction(action).then(syncToolbarButtons).catch(function() {});
+          }
         });
       });
+
       els.tbGrid.addEventListener("click", function() {
         state.gridOn = !state.gridOn;
         els.tbGrid.classList.toggle("active", state.gridOn);
-        window.obox.python.matplotlib.toggleGrid(state.gridOn).catch(function() {});
+        if (state.webaggTransport === "backend") {
+          backendWebaggCommand({ op: "grid", enabled: state.gridOn })
+            .then(function(res) { return applyBackendWebaggResponse(state.backendSurface, res); })
+            .catch(function() {});
+        } else {
+          window.obox.python.matplotlib.toggleGrid(state.gridOn).catch(function() {});
+        }
       });
 
       window.addEventListener("pagehide", function() {
         els.pngView.src = "";
-        if (window.obox && window.obox.python && window.obox.python.matplotlib) {
-          window.obox.python.matplotlib.dispose().catch(function() {});
-        }
+        disposeActiveWebagg();
       });
 
       async function bootstrap() {
@@ -789,7 +1098,6 @@
         } catch (e) {
           els.runtimeStatus.innerHTML = '<span class="dot err"></span>Runtime error';
         }
-
         try {
           var list = await window.obox.commands.executeCommand(CMD_PREFIX + ".listCharts");
           if (Array.isArray(list) && list.length > 0) {
@@ -803,7 +1111,6 @@
         applyLocaleLabels();
         renderActiveChart();
       }
-
       bootstrap();
     })();
   </script>
