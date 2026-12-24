@@ -5,7 +5,16 @@ via Python's C-API extension module interface.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
+
+if not os.environ.get("MPLCONFIGDIR"):
+    try:
+        _mpl_cache = os.path.join(os.path.expanduser("~"), ".obox", "mpl-cache")
+        os.makedirs(_mpl_cache, exist_ok=True)
+        os.environ["MPLCONFIGDIR"] = _mpl_cache
+    except Exception:
+        pass
 
 CHARTS: list[dict[str, str]] = [
     {

@@ -485,8 +485,23 @@
         sliderTimer: null,
         webaggActive: false,
         webaggTransport: "host",
-        backendSurface: null
+        backendSurface: null,
+        hasRenderedOnce: false,
+        webaggWarmed: false
       };
+
+      var DEFAULT_CHARTS = [
+        { id: "waveform", titleZh: "阻尼振荡与 FFT 频谱", titleEn: "Damped Wave & FFT Spectrum", category: "Signal", descZh: "时域阻尼正弦波包络与快速傅里叶频谱双联图", descEn: "Time-domain damped sinusoid envelope paired with FFT magnitude spectrum" },
+        { id: "grouped_bar", titleZh: "多季度性能分组柱状图", titleEn: "Quarterly Grouped Bar", category: "Comparison", descZh: "多指标分组柱状对比、数值标注与目标基准线", descEn: "Multi-series grouped bar comparison with value labels and target line" },
+        { id: "scatter_bubble", titleZh: "多簇气泡散点与回归", titleEn: "Cluster Scatter & Regression", category: "Correlation", descZh: "四簇高斯分布散点、气泡权重映射与线性回归拟合", descEn: "Four-cluster scatter with bubble sizing, colormap colorbar & OLS fit" },
+        { id: "heatmap_contour", titleZh: "二维高斯场热力与等高线", titleEn: "2D Heatmap & Contours", category: "Field", descZh: "解析标量场热力着色叠加等值线标签与色条", descEn: "Analytical 2D scalar field rendered with imshow, contour isolines & colorbar" },
+        { id: "surface_3d", titleZh: "三维 Sinc 波面曲面图", titleEn: "3D Sinc Wave Surface", category: "3D", descZh: "mplot3d 三维曲面网格、投影等高线与视角控制", descEn: "3D parametric sinc wave surface with projected contours and elevation control" },
+        { id: "histogram_kde", titleZh: "双峰分布直方图与密度", titleEn: "Bimodal Histogram & PDF", category: "Distribution", descZh: "混合正态直方图叠加理论概率密度曲线与均值标注", descEn: "Gaussian mixture histogram overlaid with analytical density curve & mean markers" },
+        { id: "donut_radar", titleZh: "环形占比与雷达能力图", titleEn: "Donut & Radar Profile", category: "Composition", descZh: "左图资源占比环形图 + 右图极坐标多维雷达对比", descEn: "Dual subplot pairing a donut allocation ring with a polar radar spider chart" },
+        { id: "dashboard", titleZh: "四联遥测综合仪表盘", titleEn: "4-Panel Telemetry Dashboard", category: "Dashboard", descZh: "2x2 组合子图：吞吐曲线、延迟箱线、堆叠面积与错误分布", descEn: "2x2 multi-subplot dashboard combining line, boxplot, stacked area & bar charts" }
+      ];
+      state.charts = DEFAULT_CHARTS.slice();
+      state.activeChartId = DEFAULT_CHARTS[0].id;
 
       var els = {
         brandTitle: document.getElementById("brandTitle"),
@@ -587,7 +602,7 @@
         if (!ev.data) return;
         if (ev.data.type === "obox:theme") {
           var changed = applyHostTheme(ev.data);
-          if (changed && state.charts.length > 0) {
+          if (changed && state.hasRenderedOnce && state.charts.length > 0) {
             scheduleRender(120);
           }
         } else if (ev.data.type === "obox:i18n" && ev.data.locale) {
@@ -686,10 +701,12 @@
         s.cssWidth = sw; s.cssHeight = sh; s.dpr = sd;
         s.wrapper.style.width = sw + "px";
         s.wrapper.style.height = sh + "px";
-        if (s.canvas.width !== pw || s.canvas.height !== ph) { s.canvas.width = pw; s.canvas.height = ph; }
         s.canvas.style.width = sw + "px"; s.canvas.style.height = sh + "px";
-        if (s.rubberband.width !== pw || s.rubberband.height !== ph) { s.rubberband.width = pw; s.rubberband.height = ph; }
         s.rubberband.style.width = sw + "px"; s.rubberband.style.height = sh + "px";
+        if (!s.hasFrame) {
+          if (s.canvas.width !== pw || s.canvas.height !== ph) { s.canvas.width = pw; s.canvas.height = ph; }
+          if (s.rubberband.width !== pw || s.rubberband.height !== ph) { s.rubberband.width = pw; s.rubberband.height = ph; }
+        }
       }
 
       function drawPngOnSurface(s, b64, mode) {
@@ -698,14 +715,29 @@
           function done() { img.onload = null; img.onerror = null; img.src = ""; resolve(); }
           img.onload = function() {
             var ctx = s.canvas.getContext("2d");
-            if (ctx) {
-              if (img.naturalWidth > 0 && img.naturalHeight > 0 &&
-                  (s.canvas.width !== img.naturalWidth || s.canvas.height !== img.naturalHeight)) {
-                s.canvas.width = img.naturalWidth; s.canvas.height = img.naturalHeight;
-                s.rubberband.width = img.naturalWidth; s.rubberband.height = img.naturalHeight;
+            if (ctx && img.naturalWidth > 0 && img.naturalHeight > 0) {
+              var dimsChanged = s.canvas.width !== img.naturalWidth || s.canvas.height !== img.naturalHeight;
+              if (dimsChanged) {
+                if (mode === "diff" && s.hasFrame && s.canvas.width > 0 && s.canvas.height > 0) {
+                  var tmp = document.createElement("canvas");
+                  tmp.width = s.canvas.width; tmp.height = s.canvas.height;
+                  var tctx = tmp.getContext("2d");
+                  if (tctx) tctx.drawImage(s.canvas, 0, 0);
+                  s.canvas.width = img.naturalWidth; s.canvas.height = img.naturalHeight;
+                  s.rubberband.width = img.naturalWidth; s.rubberband.height = img.naturalHeight;
+                  ctx = s.canvas.getContext("2d");
+                  if (ctx) ctx.drawImage(tmp, 0, 0);
+                } else {
+                  s.canvas.width = img.naturalWidth; s.canvas.height = img.naturalHeight;
+                  s.rubberband.width = img.naturalWidth; s.rubberband.height = img.naturalHeight;
+                  ctx = s.canvas.getContext("2d");
+                }
               }
-              if (mode === "full") ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
-              ctx.drawImage(img, 0, 0);
+              if (ctx) {
+                if (mode === "full" || !s.hasFrame) ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+                ctx.drawImage(img, 0, 0);
+                s.hasFrame = true;
+              }
             }
             done();
           };
@@ -792,11 +824,13 @@
         container.appendChild(wrapper);
 
         var disposed = false, inFlight = false, pendingMotion = null, queue = [], pointerActive = false;
+        var lastMotionAt = 0, lastMotionX = -1, lastMotionY = -1;
         var s = {
           wrapper: wrapper, canvas: canvas, rubberband: rubberband,
-          cssWidth: 640, cssHeight: 420, dpr: dpr, imageMode: "full",
+          cssWidth: 640, cssHeight: 420, dpr: dpr, imageMode: "full", hasFrame: false,
           dispose: function() {
             disposed = true;
+            s.hasFrame = false;
             rubberband.removeEventListener("mousedown", onDown);
             window.removeEventListener("mousemove", onMove);
             window.removeEventListener("mouseup", onUp);
@@ -838,9 +872,16 @@
         }
         function onDown(ev) { pointerActive = true; wrapper.focus({ preventScroll: true }); enqueue(mousePayload("button_press", ev), false); }
         function onMove(ev) {
+          if (!s.hasFrame) return;
           var r = rubberband.getBoundingClientRect();
           var inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom;
           if (!inside && !pointerActive) return;
+          var now = Date.now();
+          var minInterval = pointerActive ? 35 : 75;
+          var mx = Math.round(ev.clientX - r.left), my = Math.round(ev.clientY - r.top);
+          if (mx === lastMotionX && my === lastMotionY) return;
+          if (now - lastMotionAt < minInterval) return;
+          lastMotionAt = now; lastMotionX = mx; lastMotionY = my;
           enqueue(mousePayload("motion_notify", ev), true);
         }
         function onUp(ev) { if (!pointerActive) return; pointerActive = false; enqueue(mousePayload("button_release", ev), false); }
@@ -972,6 +1013,7 @@
             showError(err && err.message ? err.message : String(err));
           }
         } finally {
+          state.hasRenderedOnce = true;
           if (seq === state.renderSeq) {
             els.loadingOverlay.classList.remove("visible");
           }
@@ -1084,7 +1126,15 @@
         disposeActiveWebagg();
       });
 
-      async function bootstrap() {
+      function warmupHostWebagg() {
+        if (state.webaggWarmed) return;
+        state.webaggWarmed = true;
+        if (window.obox && window.obox.python && window.obox.python.matplotlib && window.obox.python.matplotlib.webaggCommand) {
+          window.obox.python.matplotlib.webaggCommand({ op: "warmup" }).catch(function() {});
+        }
+      }
+
+      async function loadRuntimeMetaAsync() {
         try {
           var info = await window.obox.commands.executeCommand(CMD_PREFIX + ".getRuntimeInfo");
           var mpl = info && info.packages ? info.packages.matplotlib : null;
@@ -1098,18 +1148,28 @@
         } catch (e) {
           els.runtimeStatus.innerHTML = '<span class="dot err"></span>Runtime error';
         }
-        try {
-          var list = await window.obox.commands.executeCommand(CMD_PREFIX + ".listCharts");
-          if (Array.isArray(list) && list.length > 0) {
-            state.charts = list;
-            state.activeChartId = list[0].id;
-          }
-        } catch (e) {
-          showError("Failed to load chart catalog from extension backend: " + (e && e.message ? e.message : e));
-          return;
+      }
+
+      async function bootstrap() {
+        if (window.__oboxTheme) {
+          applyHostTheme(window.__oboxTheme);
+        }
+        if (window.__oboxI18n && window.__oboxI18n.locale) {
+          state.locale = window.__oboxI18n.locale;
         }
         applyLocaleLabels();
-        renderActiveChart();
+        // Start first chart immediately while warming host WebAgg in parallel
+        warmupHostWebagg();
+        await renderActiveChart();
+        // Fetch runtime metadata & sync chart list after first paint so startup is never blocked
+        loadRuntimeMetaAsync();
+        window.obox.commands.executeCommand(CMD_PREFIX + ".listCharts").then(function(list) {
+          if (Array.isArray(list) && list.length > 0) {
+            var changed = list.length !== state.charts.length;
+            state.charts = list;
+            if (changed) renderChartList();
+          }
+        }).catch(function() {});
       }
       bootstrap();
     })();
